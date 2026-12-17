@@ -159,6 +159,7 @@ export const JOB_TYPE_LABELS: Record<string, string> = {
   verify: "Verificar emails",
   generate: "Generar borradores",
   send: "Enviar emails",
+  send_followup: "Enviar seguimientos",
 }
 
 export const JOB_STATUS_LABELS: Record<string, string> = {

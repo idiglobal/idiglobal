@@ -40,7 +40,9 @@ import {
   AlertTriangle,
   X,
   GraduationCap,
+  Repeat,
 } from "lucide-react"
+import { SeguimientosTab, type SeguimientosData } from "@/components/admin/SeguimientosTab"
 
 type Lead = {
   id: number
@@ -97,9 +99,12 @@ export function ProspeccionPanel({
   initialJobs: Job[]
   quota: Quota
 }) {
-  const [tab, setTab] = useState<"pipeline" | "ultra" | "campana" | "acciones">("pipeline")
+  const [tab, setTab] = useState<"pipeline" | "ultra" | "seguimientos" | "campana" | "acciones">(
+    "pipeline"
+  )
   const [leads, setLeads] = useState<Lead[]>(initialLeads)
   const [jobs, setJobs] = useState<Job[]>(initialJobs)
+  const [seguimientos, setSeguimientos] = useState<SeguimientosData | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState<string | null>(null)
@@ -109,15 +114,25 @@ export function ProspeccionPanel({
   const refresh = useCallback(async () => {
     setRefreshing(true)
     try {
-      const [lr, jr] = await Promise.all([
+      const [lr, jr, sr] = await Promise.all([
         fetch("/api/prospeccion/leads"),
         fetch("/api/prospeccion/jobs"),
+        fetch("/api/prospeccion/seguimientos"),
       ])
       if (lr.ok) setLeads(await lr.json())
       if (jr.ok) setJobs(await jr.json())
+      if (sr.ok) setSeguimientos(await sr.json())
     } finally {
       setRefreshing(false)
     }
+  }, [])
+
+  // Los seguimientos no vienen del servidor en la carga inicial: se piden al montar.
+  useEffect(() => {
+    fetch("/api/prospeccion/seguimientos")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setSeguimientos(d))
+      .catch(() => {})
   }, [])
 
   const createJob = useCallback<CrearJob>(
@@ -215,6 +230,11 @@ export function ProspeccionPanel({
   const tabs = [
     { id: "pipeline" as const, label: "Pipeline", icon: ListChecks },
     { id: "ultra" as const, label: `Ultracualificados (${ultra.length})`, icon: Flame },
+    {
+      id: "seguimientos" as const,
+      label: `Seguimientos${seguimientos ? ` (${seguimientos.listos.length})` : ""}`,
+      icon: Repeat,
+    },
     { id: "campana" as const, label: `${CAMPANA_SEPTIEMBRE_LABEL} (${leadsCampana.length})`, icon: GraduationCap },
     { id: "acciones" as const, label: "Acciones", icon: Play },
   ]
@@ -284,6 +304,14 @@ export function ProspeccionPanel({
           leads={ultra}
           seleccionables={ultraSeleccionables}
           onSeleccionarUltra={seleccionarUltra}
+        />
+      )}
+      {tab === "seguimientos" && (
+        <SeguimientosTab
+          data={seguimientos}
+          quota={quota}
+          busy={busy === "send_followup"}
+          onEnviar={(leadIds) => createJob("send_followup", { leadIds }, "send_followup")}
         />
       )}
       {tab === "campana" && <CampanaSeptiembreTab leads={leadsCampana} onChanged={refresh} />}
@@ -1238,7 +1266,7 @@ function AccionesTab({
                       {job.type === "send" && p?.dryRun && (
                         <span className="text-slate-400"> (previsualización)</span>
                       )}
-                      {job.type === "send" && nSeleccion > 0 && (
+                      {(job.type === "send" || job.type === "send_followup") && nSeleccion > 0 && (
                         <span className="text-teal-600 text-xs"> — {nSeleccion} seleccionado{nSeleccion !== 1 ? "s" : ""}</span>
                       )}
                       {job.type === "scrape" && (

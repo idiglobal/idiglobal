@@ -164,7 +164,7 @@ model ProspectLead {
 
 model ProspectJob {
   id         Int       @id @default(autoincrement())
-  type       String    @db.VarChar(20) // scrape|scrape_intent|enrich|filter|verify|generate|send
+  type       String    @db.VarChar(20) // scrape|scrape_intent|enrich|filter|verify|generate|send|send_followup
   params     Json?
   status     String    @default("pending") @db.VarChar(10) // pending|running|done|error
   log        String?
@@ -191,6 +191,12 @@ model ProspectSendLog {
   deliveryStatus    String?   @map("delivery_status") @db.VarChar(20)
   deliveryDetail    String?   @map("delivery_detail")
   deliveryUpdatedAt DateTime? @map("delivery_updated_at")
+
+  // Qué toque de la secuencia fue: "inicial" (el primer email, el que envía
+  // el motor) o "seguimiento" (el segundo, ver lib/seguimiento.ts). El motor
+  // no conoce esta columna y no la escribe: sus envíos toman el valor por
+  // defecto. Sirve para saber a quién ya se le mandó el seguimiento.
+  kind              String    @default("inicial") @db.VarChar(20)
 
   @@map("prospect_send_logs")
 }
